@@ -36,6 +36,14 @@ export const paragraphMedia = sqliteTable('paragraph_media', {
   outPoint: real('out_point').default(0),
 })
 
+export const settings = sqliteTable('settings', {
+  id: integer('id').primaryKey(),
+  provider: text('provider').notNull().default('ollama'),
+  model: text('model').notNull().default(''),
+  thinkingEnabled: integer('thinking_enabled').notNull().default(0),
+  thinkingBudget: integer('thinking_budget').notNull().default(4096),
+})
+
 export const conversations = sqliteTable('conversations', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   projectId: integer('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
@@ -43,6 +51,7 @@ export const conversations = sqliteTable('conversations', {
   messages: text('messages').notNull().default('[]'),
   provider: text('provider').notNull().default('ollama'),
   model: text('model').notNull().default(''),
+  appliedActions: text('applied_actions').notNull().default('[]'),
   createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
   updatedAt: text('updated_at').notNull().default(sql`(datetime('now'))`),
 })

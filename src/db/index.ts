@@ -46,6 +46,14 @@ export function initDb() {
       in_point REAL DEFAULT 0,
       out_point REAL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      provider TEXT NOT NULL DEFAULT 'ollama',
+      model TEXT NOT NULL DEFAULT '',
+      thinking_enabled INTEGER NOT NULL DEFAULT 0,
+      thinking_budget INTEGER NOT NULL DEFAULT 4096
+    );
+    INSERT OR IGNORE INTO settings (id, provider, model) VALUES (1, 'ollama', '');
     CREATE TABLE IF NOT EXISTS conversations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -53,8 +61,13 @@ export function initDb() {
       messages TEXT NOT NULL DEFAULT '[]',
       provider TEXT NOT NULL DEFAULT 'ollama',
       model TEXT NOT NULL DEFAULT '',
+      applied_actions TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `)
+
+  // migrate: add thinking columns if they don't exist yet
+  try { sqlite.run(`ALTER TABLE settings ADD COLUMN thinking_enabled INTEGER NOT NULL DEFAULT 0`) } catch {}
+  try { sqlite.run(`ALTER TABLE settings ADD COLUMN thinking_budget INTEGER NOT NULL DEFAULT 4096`) } catch {}
 }

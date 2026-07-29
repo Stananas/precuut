@@ -5,6 +5,8 @@ import { projectsRoutes } from './routes/projects'
 import { paragraphsRoutes, paragraphRoutes } from './routes/paragraphs'
 import { mediaRoutes, paragraphMediaRoutes } from './routes/media'
 import { exportRoutes } from './routes/export'
+import { conversationsRoutes } from './routes/conversations'
+import { settingsRoutes } from './routes/settings'
 
 initDb()
 
@@ -18,6 +20,8 @@ const app = new Elysia()
   .use(mediaRoutes)
   .use(paragraphMediaRoutes)
   .use(exportRoutes)
+  .use(conversationsRoutes)
+  .use(settingsRoutes)
 
 if (!isDev) {
   app.use(staticPlugin({ assets: 'frontend/dist', prefix: '' }))

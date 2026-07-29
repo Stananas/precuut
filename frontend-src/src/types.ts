@@ -39,3 +39,34 @@ export interface MediaLink {
   type?: string
   duration?: number | null
 }
+
+export interface Message {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface Conversation {
+  id: number
+  projectId: number
+  title: string
+  messages: Message[]
+  appliedActions: AppliedAction[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AppliedAction {
+  messageIndex: number
+  paragraphId: number
+  originalContent: string
+  originalTags: string[]
+  action: string
+}
+
+export interface AppSettings {
+  id: number
+  provider: string
+  model: string
+  thinkingEnabled: boolean
+  thinkingBudget: number
+}

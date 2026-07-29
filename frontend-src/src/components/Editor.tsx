@@ -3,7 +3,9 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import { useDroppable } from '@dnd-kit/core'
-import { Plus, Hash, Video, Music, Image, Trash2, Type, FileVideo, SquarePen } from 'lucide-react'
+import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { Plus, Hash, Video, Music, Image, Trash2, Type, FileVideo, SquarePen, Sparkles, GripVertical } from 'lucide-react'
 import type { ParagraphWithMedia, MediaLink } from '../types'
 import { api } from '../api'
 import { Button } from './ui/button'
@@ -19,12 +21,17 @@ function formatTime(seconds: number): string {
 }
 
 function paragraphDuration(p: ParagraphWithMedia): number {
+  // durée réelle depuis les médias liés
   let max = 0
   for (const m of p.media) {
     const dur = (m.outPoint ?? 0) - (m.inPoint ?? 0)
     if (dur > max) max = dur
   }
-  return max
+  if (max > 0) return max
+
+  // estimation vocale : ~150 mots/min → 2.5 mots/sec
+  const words = p.content.trim() ? p.content.trim().split(/\s+/).length : 0
+  return Math.max(words / 2.5, 2)
 }
 
 function buildTimeline(paragraphs: ParagraphWithMedia[]): { start: number; end: number; dur: number }[] {
@@ -118,6 +125,64 @@ function MediaBadge({ m }: { m: MediaLink }) {
   )
 }
 
+function AiActionMenu({
+  paragraphId,
+  content,
+  tags,
+  hasActiveConversation,
+  onAction,
+}: {
+  paragraphId: number
+  content: string
+  tags: string[]
+  hasActiveConversation: boolean
+  onAction: (id: number, action: string, content: string, tags: string[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+
+  const actions = [
+    { id: 'rewrite', label: 'Réécrire (ton conversationnel)' },
+    { id: 'suggestBroll', label: 'Suggérer B-Roll' },
+  ]
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        className="p-1.5 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/30 text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+        title="Actions IA"
+      >
+        <Sparkles size={14} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div
+            className="absolute right-0 top-full mt-1 z-20 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-lg py-1 w-52"
+            style={{ borderColor: 'var(--color-border)' }}
+          >
+            {!hasActiveConversation && (
+              <p className="px-3 py-2 text-[10px] text-amber-600 dark:text-amber-400">
+                Aucune conversation active. Une nouvelle sera créée.
+              </p>
+            )}
+            {actions.map(a => (
+              <button
+                key={a.id}
+                onClick={() => { onAction(paragraphId, a.id, content, tags); setOpen(false) }}
+                className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                style={{ color: 'var(--color-text)' }}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 function ParagraphBlock({
   paragraph,
   timeline,
@@ -125,6 +190,8 @@ function ParagraphBlock({
   onUpdate,
   onDelete,
   onDeleteLink: handleDeleteLink,
+  onAiAction,
+  hasActiveConversation,
 }: {
   paragraph: ParagraphWithMedia
   timeline: { start: number; end: number }
@@ -132,14 +199,25 @@ function ParagraphBlock({
   onUpdate: (id: number, data: Partial<ParagraphWithMedia>) => void
   onDelete: (id: number) => void
   onDeleteLink: (linkId: number) => void
+  onAiAction: (id: number, action: string, content: string, tags: string[]) => void
+  hasActiveConversation: boolean
 }) {
   const [isOver, setIsOver] = useState(false)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  const { setNodeRef } = useDroppable({
+  const { setNodeRef: droppableRef } = useDroppable({
     id: `paragraph-${paragraph.id}`,
     data: { paragraphId: paragraph.id },
   })
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef: sortableRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: paragraph.id, data: { type: 'sortable', paragraphId: paragraph.id } })
 
   const editor = useEditor({
     extensions: [
@@ -168,10 +246,24 @@ function ParagraphBlock({
   }
 
   return (
-    <div className="flex gap-2 group">
+    <div
+      ref={sortableRef}
+      {...attributes}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      className="flex gap-2 group"
+    >
+      <button
+        {...listeners}
+        className="self-start mt-3 p-1 rounded cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity hover:bg-gray-100 dark:hover:bg-gray-700/50"
+        style={{ color: 'var(--color-text-muted)' }}
+        title="Réordonner"
+      >
+        <GripVertical size={14} />
+      </button>
       <TimelineRuler start={timeline.start} end={timeline.end} isLast={isLast} />
       <div
-        ref={setNodeRef}
+        id={`block-${paragraph.id}`}
+        ref={droppableRef}
         className={cn(
           'flex-1 rounded-xl border transition-all mb-2',
           isOver
@@ -202,14 +294,23 @@ function ParagraphBlock({
           </div>
         </div>
       </div>
-      <button
-        onClick={() => onDelete(paragraph.id)}
-        className="opacity-0 group-hover:opacity-100 transition-opacity self-start mt-3 p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/30"
-        style={{ color: 'var(--color-text-muted)' }}
-        title="Supprimer le bloc"
-      >
-        <Trash2 size={13} />
-      </button>
+      <div className="opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1 self-start mt-3">
+        <AiActionMenu
+          paragraphId={paragraph.id}
+          content={paragraph.content}
+          tags={paragraph.tags}
+          hasActiveConversation={hasActiveConversation}
+          onAction={onAiAction}
+        />
+        <button
+          onClick={() => onDelete(paragraph.id)}
+          className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/30"
+          style={{ color: 'var(--color-text-muted)' }}
+          title="Supprimer le bloc"
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -245,7 +346,13 @@ function NewBlockCTA({ projectId, onAdd }: { projectId: number; onAdd: () => voi
   )
 }
 
-export default function Editor({ projectId, revision = 0 }: { projectId: number; revision?: number }) {
+export default function Editor({ projectId, revision = 0, activeConversationId, onAiAction, onParagraphOrderChange }: {
+  projectId: number
+  revision?: number
+  activeConversationId?: number | null
+  onAiAction?: (paragraphId: number, action: string, originalContent: string, originalTags: string[]) => void
+  onParagraphOrderChange?: (ids: number[]) => void
+}) {
   const [paragraphs, setParagraphs] = useState<ParagraphWithMedia[]>([])
   const [loading, setLoading] = useState(true)
   const saveTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
@@ -263,6 +370,7 @@ export default function Editor({ projectId, revision = 0 }: { projectId: number;
 
   useEffect(() => { load() }, [load])
   useEffect(() => { if (revision > 0) load() }, [revision])
+  useEffect(() => { onParagraphOrderChange?.(paragraphs.map(p => p.id)) }, [paragraphs])
 
   const timeline = buildTimeline(paragraphs)
 
@@ -332,17 +440,21 @@ export default function Editor({ projectId, revision = 0 }: { projectId: number;
         </Button>
       </div>
       <div>
-        {paragraphs.map((p, i) => (
-          <ParagraphBlock
-            key={p.id}
-            paragraph={p}
-            timeline={timeline[i]}
-            isLast={i === paragraphs.length - 1}
-            onUpdate={handleUpdate}
-            onDelete={handleDeleteParagraph}
-            onDeleteLink={handleDeleteLink}
-          />
-        ))}
+        <SortableContext items={paragraphs.map(p => p.id)} strategy={verticalListSortingStrategy}>
+          {paragraphs.map((p, i) => (
+            <ParagraphBlock
+              key={p.id}
+              paragraph={p}
+              timeline={timeline[i]}
+              isLast={i === paragraphs.length - 1}
+              onUpdate={handleUpdate}
+              onDelete={handleDeleteParagraph}
+              onDeleteLink={handleDeleteLink}
+              onAiAction={onAiAction || (() => {})}
+              hasActiveConversation={!!activeConversationId}
+            />
+          ))}
+        </SortableContext>
         {paragraphs.length === 0 && (
           <div className="text-center py-16 border-2 border-dashed rounded-xl" style={{ borderColor: 'var(--color-border)' }}>
             <FileVideo size={32} className="mx-auto mb-3" style={{ color: 'var(--color-text-muted)' }} />

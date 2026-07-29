@@ -4,6 +4,16 @@ import { paragraphs, paragraphMedia, mediaClips } from '../db/schema'
 import { eq, asc } from 'drizzle-orm'
 
 export const paragraphsRoutes = new Elysia({ prefix: '/api/projects/:id/paragraphs' })
+  .put('/reorder', ({ params: { id }, body }: any) => {
+    const orderIds: number[] = body.order
+    if (!Array.isArray(orderIds)) return { error: 'order doit être un tableau' }
+    db.transaction(() => {
+      orderIds.forEach((paragraphId, index) => {
+        db.update(paragraphs).set({ order: index }).where(eq(paragraphs.id, paragraphId)).run()
+      })
+    })
+    return { success: true }
+  })
   .get('/', ({ params: { id } }) =>
     db.select().from(paragraphs).where(eq(paragraphs.projectId, Number(id))).orderBy(asc(paragraphs.order)).all()
   )
