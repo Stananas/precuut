@@ -1,6 +1,7 @@
 node_modules/
+
 data/
 frontend/dist/
-drizzle/
-.env
+
 *.db
+*.db-journal
