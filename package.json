@@ -1,0 +1,23 @@
+{
+  "name": "precuuter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --hot src/index.ts",
+    "dev:frontend": "cd frontend-src && bun run dev",
+    "build:frontend": "cd frontend-src && bun run build",
+    "start": "bun run src/index.ts"
+  },
+  "dependencies": {
+    "@elysiajs/static": "^1.2.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "drizzle-orm": "^0.38.0",
+    "elysia": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "drizzle-kit": "^0.30.0",
+    "typescript": "^5.7.0"
+  }
+}
